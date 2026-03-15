@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,minimum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>Mathematical solutions.</title>
+<style>
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box;touch-action:manipulation}
+button,.mode-btn,.history-clear{user-select:none;-webkit-user-select:none}
+body{background:#0d0d0d;color:#e0e0e0;margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom);touch-action:none}
+header{background:#1a1a1a;padding:1vh 0;text-align:center;border-bottom:2px solid #0080ff;flex:0 0 auto}
+h1{margin:0;font-size:clamp(1rem,4vw,1.2rem);color:#0080ff;letter-spacing:2px}
+#display-container{flex:0 0 14vh;display:flex;align-items:center;padding:0 16px;background:#000;border-bottom:1px solid #222;overflow:hidden}
+#display-render{width:100%;display:flex;align-items:center;justify-content:flex-end;overflow-x:auto;white-space:nowrap;gap:2px;scrollbar-width:thin;min-height:4rem}
+#display-render::-webkit-scrollbar{height:4px}
+#display-render::-webkit-scrollbar-thumb{background:#333;border-radius:10px}
+.tok{display:inline-flex;align-items:center;font-size:clamp(1.8rem,7vh,3.2rem);color:#fff}
+.tok.op-tok{color:#0080ff}
+.tok.cursor{border-right:2px solid #0080ff;animation:blink 1s step-end infinite;margin-right:1px}
+.frac-tok{display:inline-flex;flex-direction:column;align-items:center;font-size:clamp(0.9rem,3.5vh,1.6rem);vertical-align:middle;margin:0 3px;cursor:pointer}
+.frac-tok .frac-part{min-width:1.5em;text-align:center;padding:1px 4px;border-radius:3px;transition:background .15s;color:#fff}
+.frac-tok .frac-part.active-part{background:#001a33;outline:1.5px solid #0080ff}
+.frac-tok .frac-line{width:100%;min-width:2em;height:2px;background:#0080ff;margin:1px 0}
+.frac-tok.result-frac{font-size:clamp(.75rem,2.8vh,1.3rem);margin:0 4px}
+.mode-selector{display:flex;background:#1a1a1a;flex:0 0 auto;border-bottom:1px solid #333;overflow-x:auto;scrollbar-width:none}
+.mode-btn{flex:1 0 60px;height:45px;font-size:0.8rem;border:none;cursor:pointer;background:#222;color:#888;font-weight:bold;transition:.2s;white-space:nowrap}
+.mode-btn.active{background:#0080ff!important;color:#fff!important}
+.key-area{flex:1;padding:4px;background:#111;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.keypad,.ext-panel{display:none;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;height:100%}
+#panel-basic{display:grid}
+button{border:none;border-radius:6px;font-size:clamp(1.2rem,3.5vh,2rem);cursor:pointer;background:#262626;color:#fff;display:flex;align-items:center;justify-content:center;min-height:50px}
+.op{color:#0080ff;background:#2a2a2a}
+.equal{background:#2a2a2a;color:#0080ff;font-weight:bold;border:1px solid #0080ff}
+.calc-run{background:#0080ff;color:transparent;font-size:0;border:none;position:relative;overflow:hidden}
+.calc-run::after{content:'';display:block;width:0;height:0;border-style:solid;border-width:13px 0 13px 22px;border-color:transparent transparent transparent #fff;position:absolute;left:50%;top:50%;transform:translate(-40%,-50%)}
+.ac{color:#ff4d4d}
+.c-btn{color:#ffa500}
+.split-btn{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:0;background:transparent}
+.split-btn button{border-radius:4px;font-size:1.2rem;height:100%}
+.frac-btn-visual{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.85rem;font-weight:bold}
+.frac-btn-visual .fb-num{font-size:.85rem;color:#0080ff}
+.frac-btn-visual .fb-line{width:32px;height:2px;background:#0080ff}
+.frac-btn-visual .fb-den{font-size:.85rem;color:#0080ff}
+#panel-advanced{grid-template-columns:repeat(8,1fr)!important}
+#panel-advanced2{grid-template-columns:repeat(2,1fr)!important}
+/* 三角関数パネル */
+#panel-trig{flex-direction:column;gap:6px;padding:4px}
+#trig-input{flex:1;background:#1a1a1a;border:1.5px solid #0080ff;color:#fff;border-radius:6px;padding:8px 12px;font-size:1rem;outline:none}
+#trig-range::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;background:#0080ff;border-radius:50%}
+#circle-angle::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:#ff8800;border-radius:50%}
+#trig-canvas,#circle-canvas{background:#000;border-radius:8px;display:block;width:100%;flex:1;min-height:0}
+.bottom-area{flex:0 0 auto;height:140px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#000;border-top:1px solid #0080ff;z-index:50}
+#history-box{border:1px solid #333;border-radius:10px;background:#080808;display:flex;overflow:hidden;height:100%}
+#history-list{flex:1;overflow-y:auto;padding:10px;font-size:.95rem;color:#ccc;line-height:1.4;touch-action:pan-y}
+.history-clear{width:45px;font-size:.75rem;font-weight:bold;background:#222;color:#ff4d4d;border:none;border-right:1px solid #333;cursor:pointer;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px}
+.history-item{border-bottom:1px solid #222;padding:5px 0;cursor:pointer;border-radius:4px;transition:background .15s}
+.history-item:active{background:#2a2a2a}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+</style>
+</head>
+<body>
+<header><h1>Mathematical solutions.</h1></header>
+<div id="display-container"><div id="display-render"></div></div>
+<div class="mode-selector">
+  <button class="mode-btn active" onclick="showPanel('basic',this)">基本</button>
+  <button class="mode-btn" onclick="showPanel('advanced',this)">複合数学</button>
+  <button class="mode-btn" onclick="showPanel('advanced2',this)">複合数学2</button>
+  <button class="mode-btn" onclick="showPanel('trig',this)">三角関数</button>
+</div>
+<div class="key-area">
+
+  <!-- 基本 -->
+  <div id="panel-basic" class="keypad">
+    <button class="ac" onclick="clearAll()">AC</button>
+    <button class="c-btn" onclick="doBackspace()">C</button>
+    <div class="split-btn">
+      <button class="op" onclick="inputChar('(')">(</button>
+      <button class="op" onclick="inputChar(')')">)</button>
+    </div>
+    <button class="op" onclick="inputChar('÷')">÷</button>
+    <button onclick="inputChar('7')">7</button><button onclick="inputChar('8')">8</button><button onclick="inputChar('9')">9</button>
+    <button class="op" onclick="inputChar('×')">×</button>
+    <button onclick="inputChar('4')">4</button><button onclick="inputChar('5')">5</button><button onclick="inputChar('6')">6</button>
+    <button class="op" onclick="inputChar('-')">-</button>
+    <button onclick="inputChar('1')">1</button><button onclick="inputChar('2')">2</button><button onclick="inputChar('3')">3</button>
+    <button class="op" onclick="inputChar('+')">+</button>
+    <button onclick="moveCursorLeft()" style="color:#0080ff;font-size:1.4rem">◀</button>
+    <button onclick="inputChar('0')">0</button>
+    <button onclick="inputChar('.')">.</button>
+    <button onclick="moveCursorRight()" style="color:#0080ff;font-size:1.4rem">▶</button>
+    <button class="calc-run" style="grid-column:span 2" onclick="calculate()"></button>
+    <button class="equal" style="grid-column:span 2" onclick="inputChar('=')">=</button>
+  </div>
+
+  <!-- 複合数学 -->
+  <div id="panel-advanced" class="ext-panel">
+    <button class="op" onclick="inputFunc('sin(')">sin</button>
+    <button class="op" onclick="inputFunc('cos(')">cos</button>
+    <button class="op" onclick="inputFunc('tan(')">tan</button>
+    <button class="op" onclick="inputFunc('√(')">√</button>
+    <button class="op" onclick="inputFunc('log(')">log</button>
+    <button class="op" onclick="inputChar('^')">^</button>
+    <button class="op" onclick="inputChar('(')">(</button>
+    <button class="op" onclick="inputChar(')')">)</button>
+    <button onclick="inputChar('π')">π</button>
+    <button onclick="inputChar('e')">e</button>
+    <button onclick="inputChar('i')">i</button>
+    <button onclick="inputChar('°')">°</button>
+    <button class="op" onclick="inputChar('⁻')">(−)</button>
+    <button class="op" onclick="inputChar(',')">,</button>
+    <button class="ac" onclick="clearAll()">AC</button>
+    <button class="c-btn" onclick="doBackspace()">C</button>
+    <button style="color:#88ddaa" onclick="inputChar('a')">a</button>
+    <button style="color:#88ddaa" onclick="inputChar('b')">b</button>
+    <button style="color:#88ddaa" onclick="inputChar('c')">c</button>
+    <button style="color:#88ddaa" onclick="inputChar('x')">x</button>
+    <button style="color:#88ddaa" onclick="inputChar('y')">y</button>
+    <button style="color:#fff" onclick="inputSpecial('in')">in</button>
+    <button style="color:#fff" onclick="inputSpecial('!')">!</button>
+    <button class="calc-run" onclick="calculate()"></button>
+  </div>
+
+  <!-- 複合数学2 -->
+  <div id="panel-advanced2" class="ext-panel" style="grid-template-columns:repeat(2,1fr)!important">
+    <button onclick="insertFrac()" style="background:#1a1a1a;border:2px solid #0080ff">
+      <div class="frac-btn-visual">
+        <span class="fb-num">分子</span><span class="fb-line"></span><span class="fb-den">分母</span>
+      </div>
+    </button>
+    <button class="op" onclick="insertPrime()" style="font-size:.85rem;font-weight:bold">素因数分解</button>
+    <button class="op" onclick="insertLCM()" style="font-size:.85rem;font-weight:bold;color:#88ddaa;border:1px solid #88ddaa;background:#1a2a1a">最小公倍数</button>
+    <button class="op" onclick="insertGCD()" style="font-size:.85rem;font-weight:bold;color:#88aaff;border:1px solid #88aaff;background:#1a1a2a">最大公約数</button>
+  </div>
+
+  <!-- 三角関数 -->
+  <div id="panel-trig" class="ext-panel" style="flex-direction:column;gap:5px;padding:4px">
+    <!-- 入力行 -->
+    <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+      <input id="trig-input" type="text" value="y=sin(x)" placeholder="y=sin(x)" oninput="redrawTrig()" style="flex:1;background:#1a1a1a;border:1.5px solid #0080ff;color:#fff;border-radius:6px;padding:6px 10px;font-size:.95rem;outline:none">
+      <button class="calc-run" style="width:44px;height:38px;flex-shrink:0" onclick="redrawTrig()"></button>
+    </div>
+    <!-- プリセット -->
+    <div style="display:flex;gap:3px;flex-wrap:wrap;flex-shrink:0">
+      <button onclick="trigPreset('y=sin(x)')" style="font-size:.68rem;padding:3px 7px;min-height:28px;background:#1a2a1a;color:#88ddaa;border:1px solid #88ddaa;border-radius:5px">sin(x)</button>
+      <button onclick="trigPreset('y=cos(x)')" style="font-size:.68rem;padding:3px 7px;min-height:28px;background:#1a2a1a;color:#88ddaa;border:1px solid #88ddaa;border-radius:5px">cos(x)</button>
+      <button onclick="trigPreset('y=tan(x)')" style="font-size:.68rem;padding:3px 7px;min-height:28px;background:#1a2a1a;color:#88ddaa;border:1px solid #88ddaa;border-radius:5px">tan(x)</button>
+      <button onclick="trigPreset('y=sin(x)+cos(x)')" style="font-size:.68rem;padding:3px 7px;min-height:28px;background:#1a1a2a;color:#88aaff;border:1px solid #88aaff;border-radius:5px">sin+cos</button>
+      <button onclick="trigPreset('y=2*sin(2*x)')" style="font-size:.68rem;padding:3px 7px;min-height:28px;background:#1a1a2a;color:#88aaff;border:1px solid #88aaff;border-radius:5px">2sin(2x)</button>
+    </div>
+    <!-- 切替ボタン -->
+    <div style="display:flex;gap:4px;flex-shrink:0">
+      <button id="btn-wave" onclick="setTrigView('wave')" style="flex:1;height:32px;font-size:.8rem;font-weight:bold;border-radius:6px;background:#0080ff;color:#fff;border:none">波グラフ</button>
+      <button id="btn-circle" onclick="setTrigView('circle')" style="flex:1;height:32px;font-size:.8rem;font-weight:bold;border-radius:6px;background:#1a1a1a;color:#888;border:1px solid #444">単位円</button>
+      <button onclick="exportTrigImage()" style="flex:0 0 auto;height:32px;padding:0 10px;font-size:.75rem;font-weight:bold;border-radius:6px;background:#1a1a1a;color:#d4af37;border:1px solid #d4af37;white-space:nowrap">保存</button>
+    </div>
+    <!-- グラフ領域 -->
+    <canvas id="trig-canvas" style="display:block;flex:1;min-height:0;width:100%;border-radius:6px;background:#000"></canvas>
+    <canvas id="circle-canvas" style="display:none;flex:1;min-height:0;width:100%;border-radius:6px;background:#000"></canvas>
+    <!-- 単位円スライダー -->
+    <div id="circle-slider" style="display:none;align-items:center;gap:6px;padding:0 2px;flex-shrink:0;height:24px">
+      <span style="font-size:.6rem;color:#888">θ</span>
+      <input type="range" id="circle-angle" min="0" max="360" step="1" value="45" style="flex:1;-webkit-appearance:none;height:4px;background:#333;border-radius:2px" oninput="redrawCircle()">
+      <span id="circle-angle-val" style="font-size:.6rem;color:#0080ff;min-width:28px;text-align:right">45°</span>
+    </div>
+    <!-- 波スライダー -->
+    <div id="wave-slider" style="display:flex;align-items:center;gap:6px;padding:0 2px;flex-shrink:0;height:24px">
+      <span style="font-size:.6rem;color:#888;white-space:nowrap">x範囲</span>
+      <input type="range" id="trig-range" min="1" max="8" step="0.5" value="2" style="flex:1;-webkit-appearance:none;height:4px;background:#333;border-radius:2px" oninput="document.getElementById('trig-range-val').textContent=this.value+'π';redrawTrig()">
+      <span id="trig-range-val" style="font-size:.6rem;color:#0080ff;min-width:28px;text-align:right">2π</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom-area">
+  <div id="history-box">
+    <button class="history-clear" onclick="clearHistory()">CLEAR</button>
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ══ 状態 ══
+let tokens=[], cursor=0, inFrac=false, fracIdx=-1, fracFocus='num', fracCursor=0, isCalculated=false;
+let trigView='wave';
+
+// ══ レンダリング（rAFバッチ・高速入力対応）══
+const render=document.getElementById('display-render');
+let _rafPending=false;
+function renderAll(){
+  if(_rafPending)return; // 既にrAF待ちなら重複しない
+  _rafPending=true;
+  requestAnimationFrame(()=>{
+    _rafPending=false;
+    _doRender();
+  });
+}
+function _doRender(){
+  render.innerHTML='';
+  if(tokens.length===0){const e=document.createElement('span');e.className='tok cursor';render.appendChild(e);return;}
+  let buf='';
+  const flush=()=>{if(!buf)return;const e=document.createElement('span');e.className='tok'+(isOpChar(buf[0])?' op-tok':'');e.textContent=buf;render.appendChild(e);buf='';};
+  const opChars=['+','-','×','÷','^',',','=','(',')'];
+  for(let i=0;i<tokens.length;i++){
+    const tok=tokens[i];
+    if(!inFrac&&cursor===i&&tok.type!=='frac'){flush();const c=document.createElement('span');c.className='tok cursor';render.appendChild(c);}
+    if(tok.type==='char'){
+      if(opChars.includes(tok.val)){flush();const e=document.createElement('span');e.className='tok op-tok';e.textContent=tok.val;render.appendChild(e);}
+      else buf+=tok.val;
+    } else if(tok.type==='func'){
+      flush();
+      const e=document.createElement('span');e.className='tok op-tok';e.textContent=tok.val;render.appendChild(e);
+    } else if(tok.type==='frac'){
+      flush();
+      const lz=document.createElement('span');lz.style.cssText='display:inline-flex;align-items:center;width:8px;height:3em;cursor:pointer';
+      if(!inFrac&&cursor===i){lz.style.borderRight='2px solid #0080ff';lz.style.animation='blink 1s step-end infinite';}
+      lz.onclick=e=>{e.stopPropagation();inFrac=false;fracIdx=-1;cursor=i;renderAll();};
+      render.appendChild(lz);
+      const fEl=document.createElement('span');fEl.className='frac-tok'+(tok.isResult?' result-frac':'');
+      const nEl=document.createElement('span');nEl.className='frac-part'+(inFrac&&fracIdx===i&&fracFocus==='num'?' active-part':'');
+      nEl.innerHTML=renderFracPart(tok.num,inFrac&&fracIdx===i&&fracFocus==='num'?fracCursor:-1);
+      nEl.onclick=e=>{e.stopPropagation();fracClick(i,'num');};
+      const lnEl=document.createElement('span');lnEl.className='frac-line';
+      const dEl=document.createElement('span');dEl.className='frac-part'+(inFrac&&fracIdx===i&&fracFocus==='den'?' active-part':'');
+      dEl.innerHTML=renderFracPart(tok.den,inFrac&&fracIdx===i&&fracFocus==='den'?fracCursor:-1);
+      dEl.onclick=e=>{e.stopPropagation();fracClick(i,'den');};
+      fEl.appendChild(nEl);fEl.appendChild(lnEl);fEl.appendChild(dEl);render.appendChild(fEl);
+      const rz=document.createElement('span');rz.style.cssText='display:inline-flex;align-items:center;width:8px;height:3em;cursor:pointer';
+      rz.onclick=e=>{e.stopPropagation();inFrac=false;fracIdx=-1;cursor=i+1;renderAll();};
+      render.appendChild(rz);
+    }
+  }
+  flush();
+  if(!inFrac&&cursor===tokens.length){const c=document.createElement('span');c.className='tok cursor';render.appendChild(c);}
+  render.scrollLeft=render.scrollWidth;
+}
+function renderFracPart(chars,curPos){
+  if(chars.length===0&&curPos===0)return'<span style="border-right:2px solid #0080ff;animation:blink 1s step-end infinite">&nbsp;</span>';
+  let s='';
+  for(let i=0;i<chars.length;i++){if(curPos===i)s+='<span style="border-left:2px solid #0080ff;animation:blink 1s step-end infinite"></span>';s+=esc(chars[i]);}
+  if(curPos===chars.length)s+='<span style="border-right:2px solid #0080ff;animation:blink 1s step-end infinite">&nbsp;</span>';
+  return s||'&nbsp;';
+}
+function esc(c){return c.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function isOpChar(c){return['+','-','×','÷','^',',','='].includes(c);}
+
+// ══ 入力バリデーション定義 ══
+
+// 演算子サイクルグループ（同グループは順番に切り替わる）
+const OP_CYCLES = [
+  ['+', '-', '×', '÷'],       // 四則演算
+  ['.', ',', '°', '^'],       // 修飾系（互いに切り替え）
+  ['in', '!'],                 // 論理・階乗系
+];
+// 関数トークンのサイクルグループ
+const FUNC_CYCLES = [
+  ['sin(', 'cos(', 'tan('],       // 三角関数
+  ['√(', 'log('],                 // 根・対数
+  ['素因数分解(', 'LCM(', 'GCD('], // 数論
+];
+
+// 先頭・特殊演算子直後に入力不可
+const BLOCK_AT_START = new Set(['+', '-', '×', '÷', '^', ',', '°', '.', 'in', '!']);
+
+// Map: 値 → サイクル配列
+const OP_GROUP   = new Map();
+const FUNC_GROUP = new Map();
+OP_CYCLES.forEach(grp   => grp.forEach(op => OP_GROUP.set(op, grp)));
+FUNC_CYCLES.forEach(grp => grp.forEach(fn => FUNC_GROUP.set(fn, grp)));
+
+// カーソル直前のトークンを返す
+function prevToken(){
+  if(inFrac || cursor === 0) return null;
+  return tokens[cursor - 1] || null;
+}
+function prevTokenVal(){
+  const t = prevToken();
+  if(!t) return null;
+  if(t.type === 'char') return t.val;
+  return null;
+}
+
+// カーソルより前に未閉じの func トークンがあるか（最後の func を返す）
+function lastOpenFunc(){
+  // カーソル左側のトークンを後ろから探す
+  for(let i = cursor - 1; i >= 0; i--){
+    const t = tokens[i];
+    if(!t) continue;
+    if(t.type === 'char' && t.val === ')'){
+      // 閉じ括弧があったら、その func はもう閉じている → 抜ける
+      break;
+    }
+    if(t.type === 'func') return {tok: t, idx: i};
+  }
+  return null;
+}
+
+// 通常の1文字挿入
+function inputChar(ch){
+  if(isCalculated && !inFrac){
+    const ops=['+','-','×','÷','^',',','=','(',')'];
+    if(!ops.includes(ch)){tokens=[];cursor=0;}
+    isCalculated=false;
+  }
+  if(inFrac){
+    const tok=tokens[fracIdx];const arr=fracFocus==='num'?tok.num:tok.den;
+    arr.splice(fracCursor,0,ch);fracCursor++;
+    renderAll();return;
+  }
+
+  const prev = prevTokenVal();
+  const prevTok2 = prevToken();
+
+  // ── ⁻（マイナス値）の制御 ──
+  // 先頭はOK、演算子直後・⁻直後・in直後はNG
+  if(ch === '⁻'){
+    if(cursor > 0){
+      // 直前が演算子系・⁻ → NG
+      if(BLOCK_AT_START.has(prev) || prev === '⁻'){renderAll();return;}
+      // 直前2文字が 'in' → NG
+      if(cursor >= 2){
+        const t1=tokens[cursor-1], t2=tokens[cursor-2];
+        if(t1&&t1.val==='n'&&t2&&t2.val==='i'){renderAll();return;}
+      }
+    }
+    tokens.splice(cursor,0,{type:'char',val:ch});cursor++;
+    renderAll();return;
+  }
+
+  // 先頭・演算子直後の演算子入力を制御
+  if(BLOCK_AT_START.has(ch)){
+    if(cursor === 0){renderAll();return;} // 先頭は弾く
+
+    if(prev !== null && BLOCK_AT_START.has(prev)){
+      // 直前も演算子系 → サイクル切り替え
+      const prevGrp = OP_GROUP.get(prev);
+      const curGrp  = OP_GROUP.get(ch);
+      if(prevGrp && curGrp){
+        // 同グループ or 別グループ問わず切り替え
+        // 同グループ：次の要素に回る / 別グループ：入力した ch に切り替え
+        if(prevGrp === curGrp){
+          // 同グループ → 次の要素へサイクル
+          const idx = prevGrp.indexOf(prev);
+          const next = prevGrp[(idx + 1) % prevGrp.length];
+          tokens[cursor-1] = {type:'char', val: next};
+        } else {
+          // 別グループ → ch に切り替え
+          tokens[cursor-1] = {type:'char', val: ch};
+        }
+        renderAll();return;
+      }
+      // どちらかがグループ未登録 → 無視
+      renderAll();return;
+    }
+  }
+
+  tokens.splice(cursor,0,{type:'char',val:ch});
+  cursor++;
+  renderAll();
+}
+
+// 関数トークン（sin( 等）を挿入
+function inputFunc(str){
+  if(isCalculated && !inFrac){tokens=[];cursor=0;isCalculated=false;}
+  if(inFrac){inputStr(str);return;}
+
+  // カーソル左に未閉じの同グループ func があれば切り替え
+  const open = lastOpenFunc();
+  if(open){
+    const grp = FUNC_GROUP.get(str);
+    const prevGrp = FUNC_GROUP.get(open.tok.val);
+    if(grp && prevGrp){
+      if(grp === prevGrp){
+        // 同グループ → 次の要素へサイクル
+        const idx = grp.indexOf(open.tok.val);
+        const next = grp[(idx + 1) % grp.length];
+        tokens[open.idx] = {type:'func', val: next};
+        renderAll();return;
+      } else {
+        // 別グループの func → 普通に追加（後述の重複チェックへ）
+      }
+    }
+  }
+
+  // 直前が数字・変数・) なら × を自動挿入
+  const prev = prevTokenVal();
+  const prevTok = prevToken();
+  if(prevTok && (prevTok.type === 'frac' || (prev !== null && !BLOCK_AT_START.has(prev) && prev !== '(' && prev !== '='))){
+    tokens.splice(cursor,0,{type:'char',val:'×'});cursor++;
+  }
+
+  tokens.splice(cursor,0,{type:'func',val:str});
+  cursor++;
+  renderAll();
+}
+
+// 内部用：複数文字を一括挿入
+function inputStr(str){
+  if(isCalculated){const ops=['+','-','×','÷','^',',','=','(',')'];if(!ops.includes(str[0])){tokens=[];cursor=0;}isCalculated=false;}
+  for(const ch of str){
+    if(inFrac){const tok=tokens[fracIdx];const arr=fracFocus==='num'?tok.num:tok.den;arr.splice(fracCursor,0,ch);fracCursor++;}
+    else{tokens.splice(cursor,0,{type:'char',val:ch});cursor++;}
+  }
+  renderAll();
+}
+
+// in 入力（連続防止付き）
+function inputIn(){
+  if(isCalculated&&!inFrac){tokens=[];cursor=0;isCalculated=false;}
+  if(inFrac){inputStr('in');return;}
+  // 直前2文字が 'n','i' なら in が既にある → 無視
+  if(cursor >= 2){
+    const t1 = tokens[cursor-1];
+    const t2 = tokens[cursor-2];
+    if(t1&&t1.type==='char'&&t1.val==='n' && t2&&t2.type==='char'&&t2.val==='i'){
+      renderAll();return;
+    }
+  }
+  inputStr('in');
+}
+
+// in / ! など複数文字の特殊トークンの入力（バリデーション付き）
+function inputSpecial(str){
+  if(isCalculated && !inFrac){tokens=[];cursor=0;isCalculated=false;}
+  if(inFrac){inputStr(str);return;}
+
+  if(cursor === 0 && BLOCK_AT_START.has(str)){renderAll();return;}
+
+  const prev = prevTokenVal();
+
+  // ⁻ の直後に in は不可
+  if(str === 'in' && prev === '⁻'){renderAll();return;}
+
+  // 直前トークンを確認
+  const t = prevToken();
+  if(t){
+    // 直前が同じ特殊トークン群（in/!）なら切り替え
+    const prevVal = (t.type==='char') ? t.val : null;
+    if(prevVal !== null && BLOCK_AT_START.has(prevVal)){
+      const prevGrp = OP_GROUP.get(prevVal);
+      const curGrp  = OP_GROUP.get(str);
+      if(prevGrp && curGrp){
+        if(prevGrp === curGrp){
+          // 同グループ → 次の要素へサイクル（複数文字トークンの場合は文字数分削除して置換）
+          const idx = prevGrp.indexOf(prevVal);
+          const next = prevGrp[(idx + 1) % prevGrp.length];
+          // 直前の文字列を削除（prevValの長さ分）
+          for(let i=0;i<prevVal.length;i++){tokens.splice(cursor-1,1);cursor--;}
+          // nextを挿入
+          for(const ch of next){tokens.splice(cursor,0,{type:'char',val:ch});cursor++;}
+          renderAll();return;
+        } else {
+          // 別グループ → ch に切り替え
+          for(let i=0;i<prevVal.length;i++){tokens.splice(cursor-1,1);cursor--;}
+          for(const ch of str){tokens.splice(cursor,0,{type:'char',val:ch});cursor++;}
+          renderAll();return;
+        }
+      }
+      renderAll();return;
+    }
+  }
+
+  // 通常挿入
+  for(const ch of str){tokens.splice(cursor,0,{type:'char',val:ch});cursor++;}
+  renderAll();
+}
+
+function doBackspace(){
+  if(inFrac){
+    const tok=tokens[fracIdx];const arr=fracFocus==='num'?tok.num:tok.den;
+    if(fracCursor>0){arr.splice(fracCursor-1,1);fracCursor--;}
+    else if(fracFocus==='den'){fracFocus='num';fracCursor=tokens[fracIdx].num.length;}
+    else{inFrac=false;cursor=fracIdx;tokens.splice(fracIdx,1);fracIdx=-1;}
+  }else{
+    if(cursor>0){tokens.splice(cursor-1,1);cursor--;}
+  }
+  renderAll();
+}
+function clearAll(){tokens=[];cursor=0;inFrac=false;fracIdx=-1;isCalculated=false;renderAll();}
+function moveCursorLeft(){
+  if(inFrac){
+    if(fracCursor>0)fracCursor--;
+    else if(fracFocus==='den'){fracFocus='num';fracCursor=tokens[fracIdx].num.length;}
+    else{inFrac=false;cursor=fracIdx;fracIdx=-1;}
+  }else{
+    if(cursor>0){const p=tokens[cursor-1];if(p&&p.type==='frac'){fracIdx=cursor-1;inFrac=true;fracFocus='den';fracCursor=p.den.length;cursor=fracIdx;}else cursor--;}
+  }
+  renderAll();
+}
+function moveCursorRight(){
+  if(inFrac){const tok=tokens[fracIdx];const arr=fracFocus==='num'?tok.num:tok.den;
+    if(fracCursor<arr.length)fracCursor++;
+    else if(fracFocus==='num'){fracFocus='den';fracCursor=0;}
+    else{inFrac=false;cursor=fracIdx+1;fracIdx=-1;}
+  }else{
+    if(cursor<tokens.length){const n=tokens[cursor];if(n&&n.type==='frac'){fracIdx=cursor;inFrac=true;fracFocus='num';fracCursor=0;}else cursor++;}
+  }
+  renderAll();
+}
+function fracClick(idx,side){inFrac=true;fracIdx=idx;cursor=idx;fracFocus=side;const tok=tokens[idx];fracCursor=(side==='num'?tok.num:tok.den).length;renderAll();}
+function insertFrac(){isCalculated=false;const f={type:'frac',num:[],den:[]};tokens.splice(cursor,0,f);fracIdx=cursor;inFrac=true;fracFocus='num';fracCursor=0;showPanel('basic',document.querySelector('.mode-btn'));renderAll();}
+function insertPrime(){isCalculated=false;inFrac=false;inputFunc('素因数分解(');}
+function insertLCM(){isCalculated=false;inFrac=false;inputFunc('LCM(');}
+function insertGCD(){isCalculated=false;inFrac=false;inputFunc('GCD(');}
+
+// LCM・GCD 計算
+function calcGCD(a,b){a=Math.abs(Math.round(a));b=Math.abs(Math.round(b));while(b){[a,b]=[b,a%b];}return a;}
+function calcLCM(a,b){const g=calcGCD(a,b);return g===0?0:Math.abs(a*b)/g;}
+function computeLCMArr(nums){return nums.reduce((acc,n)=>calcLCM(acc,n),nums[0]||0);}
+function computeGCDArr(nums){return nums.reduce((acc,n)=>calcGCD(acc,n),nums[0]||0);}
+
+// ══ パネル切替 ══
+function showPanel(id,btn){
+  document.querySelectorAll('.keypad,.ext-panel').forEach(p=>{p.style.display='none';});
+  const panel=document.getElementById('panel-'+id);
+  panel.style.display=(id==='trig')?'flex':'grid';
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  if(id==='trig'){
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      sizeTrigCanvases();
+      if(trigView==='wave')redrawTrig();else redrawCircle();
+    }));
+  }
+}
+
+// ══ 三角関数 ══
+function trigPreset(e){document.getElementById('trig-input').value=e;redrawTrig();}
+function exportTrigImage(){
+  const canvas=trigView==='wave'
+    ?document.getElementById('trig-canvas')
+    :document.getElementById('circle-canvas');
+  const url=canvas.toDataURL('image/png');
+  const a=document.createElement('a');
+  const label=trigView==='wave'
+    ?(document.getElementById('trig-input').value||'wave')
+    :'unit_circle';
+  a.href=url;
+  a.download=`${label.replace(/[^a-zA-Z0-9_=+\-]/g,'_')}.png`;
+  a.click();
+}
+function setTrigView(v){
+  trigView=v;
+  const tc=document.getElementById('trig-canvas');
+  const cc=document.getElementById('circle-canvas');
+  const cs=document.getElementById('circle-slider');
+  const ws=document.getElementById('wave-slider');
+  const bw=document.getElementById('btn-wave');
+  const bc=document.getElementById('btn-circle');
+  if(v==='wave'){
+    tc.style.display='block';cc.style.display='none';cs.style.display='none';ws.style.display='flex';
+    bw.style.cssText='flex:1;height:34px;font-size:.8rem;font-weight:bold;border-radius:6px;background:#0080ff;color:#fff;border:none';
+    bc.style.cssText='flex:1;height:34px;font-size:.8rem;font-weight:bold;border-radius:6px;background:#1a1a1a;color:#888;border:1px solid #444';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{sizeTrigCanvases();redrawTrig();}));
+  }else{
+    tc.style.display='none';cc.style.display='block';cs.style.display='flex';ws.style.display='none';
+    bw.style.cssText='flex:1;height:34px;font-size:.8rem;font-weight:bold;border-radius:6px;background:#1a1a1a;color:#888;border:1px solid #444';
+    bc.style.cssText='flex:1;height:34px;font-size:.8rem;font-weight:bold;border-radius:6px;background:#0080ff;color:#fff;border:none';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{sizeTrigCanvases();redrawCircle();}));
+  }
+}
+function sizeTrigCanvases(){
+  // 表示中のcanvasだけサイズ確定
+  ['trig-canvas','circle-canvas'].forEach(id=>{
+    const c=document.getElementById(id);
+    if(c.style.display==='none')return;
+    const r=c.getBoundingClientRect();
+    if(r.width>0&&r.height>0){
+      c.width=Math.floor(r.width*devicePixelRatio);
+      c.height=Math.floor(r.height*devicePixelRatio);
+    }
+  });
+}
+
+// ── 波グラフ ──
+function parseExpr(raw){
+  let e=raw.replace(/^y\s*=\s*/i,'')
+    .replace(/×/g,'*').replace(/÷/g,'/')
+    .replace(/π/g,'(Math.PI)').replace(/\^/g,'**')
+    .replace(/sin\s*\(/g,'Math.sin(').replace(/cos\s*\(/g,'Math.cos(').replace(/tan\s*\(/g,'Math.tan(')
+    .replace(/sqrt\s*\(/g,'Math.sqrt(').replace(/abs\s*\(/g,'Math.abs(')
+    .replace(/(\d)(x)/g,'$1*$2').replace(/(\d)\(/g,'$1*(');
+  return e;
+}
+function redrawTrig(){
+  const canvas=document.getElementById('trig-canvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  if(W===0||H===0)return;
+  const raw=document.getElementById('trig-input').value.trim();
+  const expr=parseExpr(raw);
+  const rangePI=parseFloat(document.getElementById('trig-range').value);
+  const xMin=-rangePI*Math.PI,xMax=rangePI*Math.PI;
+  const steps=W*2;
+  const yVals=[];
+  for(let i=0;i<=steps;i++){const x=xMin+(xMax-xMin)*i/steps;try{const y=eval(expr);if(isFinite(y)&&!isNaN(y)&&Math.abs(y)<1e6)yVals.push(y);}catch{}}
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(yVals.length===0)return;
+  let yMin=Math.min(...yVals),yMax=Math.max(...yVals);
+  const ySpan=yMax-yMin||2,yPad=ySpan*0.18;
+  let yLo=yMin-yPad,yHi=yMax+yPad;
+  if(yLo>0)yLo=-yPad;if(yHi<0)yHi=yPad;
+  const ML=Math.floor(W*.1),MB=Math.floor(H*.14),MT=Math.floor(H*.08),MR=Math.floor(W*.03);
+  const PW=W-ML-MR,PH=H-MT-MB;
+  const tx=x=>ML+(x-xMin)/(xMax-xMin)*PW;
+  const ty=y=>MT+(yHi-y)/(yHi-yLo)*PH;
+  const ox=tx(0),oy=ty(0);
+  // grid
+  ctx.strokeStyle='#0a2a0a';ctx.lineWidth=.8;
+  for(let k=Math.ceil(xMin/Math.PI);k<=Math.floor(xMax/Math.PI);k++){const cx=tx(k*Math.PI);ctx.beginPath();ctx.moveTo(cx,MT);ctx.lineTo(cx,MT+PH);ctx.stroke();}
+  const ys=niceStep(yHi-yLo);
+  for(let yv=Math.ceil(yLo/ys)*ys;yv<=yHi+1e-9;yv+=ys){if(Math.abs(yv)<1e-9)continue;const cy=ty(yv);if(cy<MT||cy>MT+PH)continue;ctx.beginPath();ctx.moveTo(ML,cy);ctx.lineTo(ML+PW,cy);ctx.stroke();}
+  // axes
+  ctx.strokeStyle='#1aaa1a';ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.moveTo(ML,oy);ctx.lineTo(ML+PW,oy);ctx.stroke();
+  ctx.fillStyle='#1aaa1a';ctx.beginPath();ctx.moveTo(ML+PW+6,oy);ctx.lineTo(ML+PW,oy-4);ctx.lineTo(ML+PW,oy+4);ctx.fill();
+  ctx.strokeStyle='#1aaa1a';ctx.beginPath();ctx.moveTo(ox,MT+PH);ctx.lineTo(ox,MT);ctx.stroke();
+  ctx.fillStyle='#1aaa1a';ctx.beginPath();ctx.moveTo(ox,MT-6);ctx.lineTo(ox-4,MT);ctx.lineTo(ox+4,MT);ctx.fill();
+  // ticks & labels
+  const fs=Math.max(10,Math.min(14,Math.floor(H*.065)));
+  ctx.font=`${fs}px 'Courier New',monospace`;
+  ctx.strokeStyle='#1aaa1a';ctx.lineWidth=1.2;
+  ctx.fillStyle='#44cc44';
+  for(let k=Math.ceil(xMin/Math.PI);k<=Math.floor(xMax/Math.PI);k++){
+    if(k===0)continue;const cx=tx(k*Math.PI);
+    ctx.beginPath();ctx.moveTo(cx,oy-4);ctx.lineTo(cx,oy+4);ctx.stroke();
+    const lbl=k===1?'π':k===-1?'-π':`${k}π`;
+    ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(lbl,cx,oy+5);
+  }
+  for(let yv=Math.ceil(yLo/ys)*ys;yv<=yHi+1e-9;yv+=ys){
+    if(Math.abs(yv)<1e-9)continue;const cy=ty(yv);if(cy<MT||cy>MT+PH)continue;
+    ctx.beginPath();ctx.moveTo(ox-4,cy);ctx.lineTo(ox+4,cy);ctx.stroke();
+    ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(Number.isInteger(yv)?String(yv):yv.toFixed(1),ox-6,cy);
+  }
+  ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText('O',ox-3,oy+3);
+  ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('x',ML+PW+10,oy);
+  ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('y',ox,MT-8);
+  // curve
+  const DISC=PH*.5;
+  ctx.shadowColor='#00ff44';ctx.shadowBlur=10;ctx.strokeStyle='#00ff44';ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.lineCap='round';
+  let pen=false,pcy=null;
+  ctx.beginPath();
+  for(let i=0;i<=steps;i++){const x=xMin+(xMax-xMin)*i/steps;try{const y=eval(expr);if(!isFinite(y)||isNaN(y)||Math.abs(y)>1e5){pen=false;pcy=null;continue;}const cx=tx(x),cy=ty(y);if(!pen||(pcy!==null&&Math.abs(cy-pcy)>DISC)){ctx.moveTo(cx,cy);pen=true;}else ctx.lineTo(cx,cy);pcy=cy;}catch{pen=false;pcy=null;}}
+  ctx.stroke();
+  ctx.shadowBlur=0;ctx.strokeStyle='rgba(200,255,200,.5)';ctx.lineWidth=.8;pen=false;pcy=null;
+  ctx.beginPath();
+  for(let i=0;i<=steps;i++){const x=xMin+(xMax-xMin)*i/steps;try{const y=eval(expr);if(!isFinite(y)||isNaN(y)||Math.abs(y)>1e5){pen=false;pcy=null;continue;}const cx=tx(x),cy=ty(y);if(!pen||(pcy!==null&&Math.abs(cy-pcy)>DISC)){ctx.moveTo(cx,cy);pen=true;}else ctx.lineTo(cx,cy);pcy=cy;}catch{pen=false;pcy=null;}}
+  ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle='#00ee55';ctx.font=`bold ${Math.max(11,Math.floor(fs*1.1))}px 'Courier New',monospace`;ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(raw,ML+4,4);
+}
+function niceStep(span){const raw=span/5;const mag=Math.pow(10,Math.floor(Math.log10(raw)));const n=raw/mag;let s=n<1.5?1:n<3?2:n<7?5:10;return s*mag;}
+
+// ── 単位円 ──
+function redrawCircle(){
+  document.getElementById('circle-angle-val').textContent=document.getElementById('circle-angle').value+'°';
+  const canvas=document.getElementById('circle-canvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  if(W===0||H===0)return;
+  const deg=parseFloat(document.getElementById('circle-angle').value);
+  const th=deg*Math.PI/180;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  const mg=Math.floor(Math.min(W,H)*.12);
+  const sz=Math.min(W*.52,H-mg*2);const R=sz/2;const cx=mg+R,cy=mg+R;
+  const fs=Math.max(9,Math.min(13,Math.floor(R*.14)));
+  ctx.strokeStyle='#0a2a0a';ctx.lineWidth=.8;
+  [-1,1].forEach(v=>{
+    ctx.beginPath();ctx.moveTo(cx+v*R,cy-R-mg*.3);ctx.lineTo(cx+v*R,cy+R+mg*.3);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx-R-mg*.3,cy-v*R);ctx.lineTo(cx+R+mg*.3,cy-v*R);ctx.stroke();
+  });
+  ctx.strokeStyle='#1aaa1a';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx-R-mg*.4,cy);ctx.lineTo(cx+R+mg*.4,cy);ctx.stroke();
+  ctx.fillStyle='#1aaa1a';ctx.beginPath();ctx.moveTo(cx+R+mg*.4+6,cy);ctx.lineTo(cx+R+mg*.4,cy-4);ctx.lineTo(cx+R+mg*.4,cy+4);ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx,cy+R+mg*.4);ctx.lineTo(cx,cy-R-mg*.4);ctx.stroke();
+  ctx.fillStyle='#1aaa1a';ctx.beginPath();ctx.moveTo(cx,cy-R-mg*.4-6);ctx.lineTo(cx-4,cy-R-mg*.4);ctx.lineTo(cx+4,cy-R-mg*.4);ctx.fill();
+  ctx.strokeStyle='#1a5a8a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,R,0,2*Math.PI);ctx.stroke();
+  ctx.font=`${fs}px 'Courier New',monospace`;ctx.fillStyle='#44cc44';
+  ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('1',cx+R+4,cy);
+  ctx.textAlign='right';ctx.fillText('-1',cx-R-4,cy);
+  ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText('1',cx,cy-R-3);
+  ctx.textBaseline='top';ctx.fillText('-1',cx,cy+R+2);
+  ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText('O',cx-3,cy+2);
+  ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('x',cx+R+mg*.4+10,cy);
+  ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('y',cx,cy-R-mg*.4-8);
+  const piLbls=[[0,'0'],[90,'π/2'],[180,'π'],[270,'3π/2']];
+  ctx.fillStyle='#2a7a4a';ctx.font=`${Math.max(8,fs-1)}px 'Courier New',monospace`;
+  piLbls.forEach(([d,l])=>{const r=d*Math.PI/180;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(l,cx+(R+mg*.55)*Math.cos(r),cy-(R+mg*.55)*Math.sin(r));});
+  // fan
+  ctx.fillStyle='rgba(0,128,255,.12)';ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,R,0,-th,th<0);ctx.closePath();ctx.fill();
+  // radius
+  const px=cx+R*Math.cos(th),py=cy-R*Math.sin(th);
+  ctx.strokeStyle='#ff8800';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke();
+  ctx.fillStyle='#ff8800';ctx.beginPath();ctx.arc(px,py,4,0,2*Math.PI);ctx.fill();
+  // sin line
+  const sv=Math.sin(th);
+  ctx.strokeStyle='#ff4466';ctx.lineWidth=2;ctx.setLineDash([4,3]);
+  ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,cy);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#ff4466';ctx.font=`bold ${fs}px 'Courier New',monospace`;
+  ctx.textAlign=px>cx?'left':'right';ctx.textBaseline='middle';
+  ctx.fillText(`sin=${sv.toFixed(3)}`,px>cx?px+4:px-4,(py+cy)/2);
+  // cos line
+  const cv=Math.cos(th);
+  ctx.strokeStyle='#4488ff';ctx.lineWidth=2;ctx.setLineDash([4,3]);
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,cy);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#4488ff';ctx.textAlign='center';ctx.textBaseline=sv>=0?'top':'bottom';
+  ctx.fillText(`cos=${cv.toFixed(3)}`,(cx+px)/2,cy+(sv>=0?4:-4));
+  // angle arc
+  ctx.strokeStyle='#aaaaff';ctx.lineWidth=1.5;const ar=R*.22;
+  ctx.beginPath();ctx.arc(cx,cy,ar,0,-th,th<0);ctx.stroke();
+  ctx.fillStyle='#aaaaff';ctx.font=`${fs}px 'Courier New',monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(`${deg}°`,cx+(ar+R*.1)*Math.cos(th/2),cy-(ar+R*.1)*Math.sin(th/2));
+  // values panel（右側・大きく表示）
+  const sx=cx+R+mg*.5, sw=W-sx-8;
+  if(sw>50){
+    const tv=Math.tan(th);
+    const vfs=Math.max(13, Math.min(20, Math.floor(sw*.18))); // 値のフォントサイズ
+    const kfs=Math.max(10, Math.min(15, Math.floor(sw*.13))); // キーのフォントサイズ
+    const lh=Math.max(vfs+kfs+8, Math.floor(H*.12));          // 行間（キー＋値＋余白）
+    let sy=Math.floor(H*.06);
+    const vals=[
+      ['θ',  `${deg}°`,                          '#aaaaff'],
+      ['sin', sv.toFixed(3),                      '#ff4466'],
+      ['cos', cv.toFixed(3),                      '#4488ff'],
+      ['tan', isFinite(tv)?tv.toFixed(3):'∞',     '#ffaa00'],
+    ];
+    vals.forEach(([k,v,col])=>{
+      // キーラベル（小さめ・グレー）
+      ctx.font=`${kfs}px 'Courier New',monospace`;
+      ctx.fillStyle='#666';ctx.textAlign='left';ctx.textBaseline='top';
+      ctx.fillText(k, sx, sy);
+      // 値（大きめ・色付き・右寄せ）
+      ctx.font=`bold ${vfs}px 'Courier New',monospace`;
+      ctx.fillStyle=col;ctx.textAlign='right';ctx.textBaseline='top';
+      ctx.fillText(v, W-6, sy+kfs+1);
+      sy+=lh;
+    });
+  }
+}
+
+// ══ 計算ユーティリティ ══
+const pMap={'Q':'1e30','R':'1e27','Y':'1e24','Z':'1e21','E':'1e18','P':'1e15','T':'1e12','G':'1e9','M':'1e6','k':'1e3','h':'1e2','da':'1e1','d':'1e-1','c':'1e-2','m':'1e-3','μ':'1e-6','n':'1e-9','p':'1e-12','f':'1e-15','a':'1e-18'};
+function processStr(s){
+  let r=s.replace(/×/g,'*').replace(/÷/g,'/');
+  const pKeys=Object.keys(pMap).sort((a,b)=>b.length-a.length);
+  const esc2=p=>p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const pat=pKeys.map(esc2).join('|');
+  r=r.replace(new RegExp('(\\d+(?:\\.\\d+)?)(' + pat + ')','g'),(_,n,p)=>`(${n}*${pMap[p]})`);
+  return r;
+}
+const getNums=s=>s.split(',').map(p=>{try{return parseFloat(eval(processStr(p.trim())));}catch{return NaN;}}).filter(n=>!isNaN(n));
+const _avg=g=>{const n=getNums(g);return n.length?n.reduce((a,b)=>a+b)/n.length:0;};
+const _mid=g=>{const n=getNums(g).sort((a,b)=>a-b),l=n.length,m=Math.floor(l/2);return l?(l%2?n[m]:(n[m-1]+n[m])/2):0;};
+const _mod=g=>{const n=getNums(g);if(!n.length)return 0;const f={};n.forEach(x=>f[x]=(f[x]||0)+1);const mx=Math.max(...Object.values(f));return Object.keys(f).filter(k=>f[k]===mx).join('&');};
+const _max=g=>{const n=getNums(g);return n.length?Math.max(...n):0;};
+const _min=g=>{const n=getNums(g);return n.length?Math.min(...n):0;};
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b)[a,b]=[b,a%b];return a;}
+function toFraction(d){
+  if(Number.isInteger(d))return null;
+  const sign=d<0?-1:1,abs=Math.abs(d);
+  let bn=1,bd=1,be=Infinity;
+  for(let dd=1;dd<=10000;dd++){const n=Math.round(abs*dd);const e=Math.abs(abs-n/dd);if(e<be){be=e;bn=n;bd=dd;}if(e<1e-10)break;}
+  if(be>1e-7)return null;
+  const g=gcd(bn,bd);const n=sign*(bn/g);const dd=bd/g;
+  if(dd===1)return null;
+  return{n,d:dd};
+}
+function primeFactorize(n){
+  n=Math.floor(Math.abs(n));if(n<2)return`${n} = ${n}`;
+  const orig=n;const factors=[];
+  for(let d=2;d*d<=n;d++)while(n%d===0){factors.push(d);n=Math.floor(n/d);}
+  if(n>1)factors.push(n);
+  const counts={};factors.forEach(f=>counts[f]=(counts[f]||0)+1);
+  return`${orig} = ${Object.entries(counts).map(([b,e])=>e>1?`${b}^${e}`:b).join('×')}`;
+}
+function tokensToStr(){return tokens.map(t=>{if(t.type==='char')return t.val;if(t.type==='func')return t.val;if(t.type==='frac')return`(${t.num.join('')||'0'})÷(${t.den.join('')||'1'})`;return'';}).join('');}
+function setResult(str){tokens=str.split('').map(c=>({type:'char',val:c}));cursor=tokens.length;inFrac=false;isCalculated=true;renderAll();}
+function setResultWithFrac(dec,fo){
+  tokens=[];for(const c of(dec+',  '))tokens.push({type:'char',val:c});
+  if(fo.n<0)tokens.push({type:'char',val:'-'});
+  tokens.push({type:'frac',num:String(Math.abs(fo.n)).split(''),den:String(fo.d).split(''),isResult:true});
+  cursor=tokens.length;inFrac=false;isCalculated=true;renderAll();
+}
+function calcFactorial(){
+  const orig=tokensToStr();const n=parseFloat(orig);
+  if(isNaN(n)||n<0||!Number.isInteger(n)){setResult('Error');return;}
+  if(n>170){setResult('Infinity');return;}
+  let r=1n;for(let i=2n;i<=BigInt(n);i++)r*=i;
+  const out=r.toString();addToHistory(orig+'!',out);setResult(out);
+}
+async function calculate(){
+  if(inFrac){inFrac=false;cursor=fracIdx+1;fracIdx=-1;renderAll();return;}
+  const orig=tokensToStr();if(!orig||orig==='0')return;
+
+  // 階乗
+  if(orig.endsWith('!')){
+    const base=orig.slice(0,-1);const n=parseFloat(base);
+    if(!isNaN(n)&&n>=0&&Number.isInteger(n)){
+      if(n>170){addToHistory(orig,'Infinity');setResult('Infinity');return;}
+      let r=1n;for(let i=2n;i<=BigInt(n);i++)r*=i;
+      const out=r.toString();addToHistory(orig,out);setResult(out);
+    }else setResult('Error');
+    return;
+  }
+  const primeM=orig.match(/^素因数分解\((.+)\)$/);
+  if(primeM){const n=parseFloat(primeM[1].trim());if(!isNaN(n)&&Number.isInteger(n)&&n>=1){const out=primeFactorize(n);addToHistory(orig,out);setResult(out);}else setResult('Error');return;}
+
+  // LCM
+  const lcmM=orig.match(/^LCM\((.+)\)$/);
+  if(lcmM){
+    const nums=lcmM[1].split(',').map(s=>parseInt(s.trim(),10)).filter(n=>!isNaN(n)&&n>0);
+    if(nums.length>=2){const r=computeLCMArr(nums);const out=`LCM(${nums.join(',')}) = ${r}`;addToHistory(orig,out);setResult(out);}
+    else setResult('Error');return;
+  }
+  // GCD
+  const gcdM=orig.match(/^GCD\((.+)\)$/);
+  if(gcdM){
+    const nums=gcdM[1].split(',').map(s=>parseInt(s.trim(),10)).filter(n=>!isNaN(n)&&n>0);
+    if(nums.length>=2){const r=computeGCDArr(nums);const out=`GCD(${nums.join(',')}) = ${r}`;addToHistory(orig,out);setResult(out);}
+    else setResult('Error');return;
+  }
+  const hasVar=/[a-wyzA-Z]/.test(orig.replace(/sin|cos|tan|log|in/g,''));
+  const hasEq=orig.includes('=');
+  if(hasVar||hasEq){
+    setResult('...');
+    try{
+      const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:`Solve or simplify: ${orig}\nRules: Return ONLY the answer. No explanation. No LaTeX. No markdown.\nFor equations: "x = 1.5" or "x = 2, x = -3"\nFor polynomials: expand using Unicode ² ³`}]})});
+      const data=await res.json();const out=data.content?.[0]?.text?.trim()||'Error';
+      addToHistory(orig,out);setResult(out);
+    }catch{setResult('Error');}
+    return;
+  }
+  const hasFracInExpr=tokens.some(t=>t.type==='frac');
+  try{
+    let s=orig;
+    s=s.replace(/平均値\((.*?)\)/g,(_,g)=>_avg(g)).replace(/中央値\((.*?)\)/g,(_,g)=>_mid(g)).replace(/最頻値\((.*?)\)/g,(_,g)=>_mod(g)).replace(/最大値\((.*?)\)/g,(_,g)=>_max(g)).replace(/最小値\((.*?)\)/g,(_,g)=>_min(g));
+    s=processStr(s);
+    s=s.replace(/π/g,Math.PI).replace(/⁻/g,'-').replace(/\^/g,'**').replace(/√\((.*?)\)/g,'Math.sqrt($1)').replace(/sin\((.*?)\)/g,'Math.sin($1*Math.PI/180)').replace(/cos\((.*?)\)/g,'Math.cos($1*Math.PI/180)').replace(/tan\((.*?)\)/g,'Math.tan($1*Math.PI/180)').replace(/log\((.*?)\)/g,'Math.log10($1)');
+    s=s.replace(/(?<![a-zA-Z])e(?![a-zA-Z])/g,Math.E);
+    let res=eval(s);let out;
+    if(typeof res==='number'){
+      if(Math.abs(res)>=1e21||(Math.abs(res)<1e-7&&res!==0)){out=res.toExponential().replace(/\+/,'');}
+      else{res=parseFloat(Number(res).toPrecision(15));const dec=String(res);
+        if(hasFracInExpr){const fo=toFraction(res);if(fo){addToHistory(orig,`${dec}, ${fo.n<0?'-':''}${Math.abs(fo.n)}/${fo.d}`);setResultWithFrac(dec,fo);return;}}
+        out=dec;}
+    }else out=String(res);
+    addToHistory(orig,out);setResult(out);
+  }catch{setResult('Error');}
+}
+
+// ══ 履歴 ══
+function addToHistory(orig,result){
+  const log=document.getElementById('history-list');
+  const item=document.createElement('div');item.className='history-item';
+  const t=new Date().toLocaleTimeString();
+  item.innerHTML=`<small>${t}</small><br>${orig} = <b style="color:#0080ff">${result}</b>`;
+  item.onclick=()=>{tokens=orig.split('').map(c=>({type:'char',val:c}));cursor=tokens.length;inFrac=false;isCalculated=false;renderAll();showPanel('basic',document.querySelector('.mode-btn'));};
+  log.prepend(item);
+  const saved=JSON.parse(sessionStorage.getItem('calcHistory')||'[]');saved.unshift({expr:orig,result,time:t});sessionStorage.setItem('calcHistory',JSON.stringify(saved));
+}
+function clearHistory(){document.getElementById('history-list').innerHTML='';sessionStorage.removeItem('calcHistory');}
+
+// ══ 初期化 ══
+window.onload=()=>{
+  renderAll();
+  render.addEventListener('click',e=>{if(e.target.closest('.frac-tok'))return;inFrac=false;fracIdx=-1;cursor=tokens.length;renderAll();});
+  const saved=JSON.parse(sessionStorage.getItem('calcHistory')||'[]');
+  const log=document.getElementById('history-list');
+  saved.forEach(h=>{const item=document.createElement('div');item.className='history-item';item.innerHTML=`<small>${h.time}</small><br>${h.expr} = <b style="color:#0080ff">${h.result}</b>`;item.onclick=()=>{tokens=h.expr.split('').map(c=>({type:'char',val:c}));cursor=tokens.length;inFrac=false;isCalculated=false;renderAll();};log.appendChild(item);});
+  // canvas resize observer
+  const ro=new ResizeObserver(()=>{if(document.getElementById('panel-trig').style.display!=='none'){sizeTrigCanvases();if(trigView==='wave')redrawTrig();else redrawCircle();}});
+  ro.observe(document.getElementById('trig-canvas'));
+};
+document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+let lte=0;document.addEventListener('touchend',e=>{const now=Date.now();if(now-lte<=300)e.preventDefault();lte=now;},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gestureend',e=>e.preventDefault(),{passive:false});
+</script>
+</body>
+</html>
